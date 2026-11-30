@@ -189,7 +189,9 @@ def checkout(branch, commit, src):
         # Persistent checkout: only files that actually change get touched (and new mtimes).
         # Its origin is the mirror, wherever this directory is now.
         common.run(*git, "remote", "set-url", "origin", path)
-        common.run(*git, "fetch", "-q", "origin")
+        # Not the submodules: this fetch would use their old URLs, and fail when a commit
+        # moves one to another repository. They are fetched below, after the sync.
+        common.run(*git, "fetch", "-q", "--no-recurse-submodules", "origin")
         common.run(*git, "checkout", "-q", "-B", branch, commit)
     common.run(*git, "reset", "-q", "--hard", commit)
     common.run(*git, "clean", "-q", "-ffdx")
