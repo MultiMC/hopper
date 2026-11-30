@@ -1484,8 +1484,9 @@ watches the directory it found when it started. Its jobs so far:
   setup's builds and the actions on them"). Each is a link to `cfg/scripts/<action>`.
 - `launcher-production`, `launcher-files2`, `translations-production`, `translations-files2`,
   `website-production`, `patrons-production`: hopper's releases (below).
-  Since the cutover (2026-11-15) `launcher-production` has the `TRIGGER` and
-  `launcher-files2` doesn't: files2 builds only when queued by hand.
+  Both have a `TRIGGER`: `launcher-production` for `develop`, `launcher-files2` for its
+  setup's branch (`qt6` since 2026-11-30; between the cutover, 2026-11-15, and then it had
+  none and was queued by hand).
 - `template-production`: the translations template (below).
 - `website-promote-production`: puts the website release on test on production
   (`website/publish.py --production`); started by hand.
