@@ -114,7 +114,7 @@ has no Docker access, since the `docker` group is equivalent to root.
 
 ## Building one platform
 
-    launcher/run-build.py [--config FILE] <lin64|lin32|win32|win32-5.15.2|osx64-5.15.2> <source dir> <output dir> [build number]
+    launcher/run-build.py [--config FILE] <lin64|lin32|lin64-qt6|win32|win32-5.15.2|osx64-5.15.2> <source dir> <output dir> [build number]
 
 This builds the Launcher exactly like the releases, in the same toolchain image, and
 needs nothing from the build server. To do it yourself you need Linux, Docker (or rootless
@@ -150,7 +150,8 @@ podman: `CONTAINER_ENGINE=podman`), git and Python 3.12 or newer.
        hopper/launcher/compat-check.py check lin64 out-lin64/install/MultiMC hopper/launcher/expectations/lin64.toml
 
 The build number defaults to 9999, higher than any release so far, so the build's updater
-leaves it alone. The Linux builds run on the system's Qt 5, like the releases; the win32 build
+leaves it alone. The Linux builds run on the system's Qt, like the releases (Qt 5; lin64-qt6 on Qt 6, at least
+the 6.8 its image has); the win32 build
 runs on Windows (XP and newer) or under Wine, the win32-5.15.2 build on Windows 7 and newer.
 
 ### How it runs
@@ -406,7 +407,7 @@ reviewed. `describe` writes a description from an existing build; it was used on
 | `[files]` | exactly the listed files in the bundle |
 | `[urls]` | the listed URLs are embedded in the main binary; `"${NAME}"` is each base URL of the setting `NAME` (`FILES_MIRRORS`, `META_MIRRORS`) |
 | (no section) | the updater's keys in the main binary: every pinned root key (`--set UPDATER_ROOT_KEYS`) is there, and every string that looks like a key (64 lowercase hex digits) is a pinned root key or a key in the floor (`--set UPDATER_KEYS_FLOOR`, a file); both default to none, as in production. So a build pinned to another setup's keys fails |
-| `[elf]` (lin64, lin32) | ELF architecture; only the listed system libraries; no symbol versions newer than listed (`GLIBC_2.14`, `GLIBCXX_3.4.21`, ...) |
+| `[elf]` (lin64, lin32, lin64-qt6) | ELF architecture; only the listed system libraries; no symbol versions newer than listed (`GLIBC_2.14`, `GLIBCXX_3.4.21`, ...). lin64-qt6's are what its image's toolchain gives, not a chosen floor: its floor is the Qt it is built against |
 | `[pe]` (win32, win32-5.15.2) | i386 only; PE OS/subsystem version at most 5.1 (XP) for win32 and 6.1 (7) for win32-5.15.2, as `steps/win32.sh` links our binaries (since 2026-11-06; MinGW's default is 4.0); only the listed system DLLs; the bundled toolchain files (Qt, MinGW runtime, OpenSSL, zlib) byte-identical (SHA-256s) |
 | `[macho]` (osx64-5.15.2) | x86_64 only; minimum macOS at most 10.13; nothing linked from outside the bundle, `/usr/lib`, `/System` |
 
@@ -454,7 +455,7 @@ The Qt requirement is a minimum version: Qt 5 keeps its binary compatibility wit
 and the Launcher can compare a version with the system's Qt. The Qt libraries it needs, by
 soname, are recorded too (`measured.qt_libs`, a part of `system_libs`), for any later use. Fails closed: a requirement that can't be measured
 fails the gate (several machines, no such symbol versions, no minimum macOS), and so does
-Qt's private API (`Qt_5_PRIVATE_API` symbols), with which a build needs exactly the Qt it
+Qt's private API (`Qt_5_PRIVATE_API` or `Qt_6_PRIVATE_API` symbols), with which a build needs exactly the Qt it
 was built with and no minimum describes it.
 
 Verified 2026-11-01: test build 9999 of develop 3613e928 is releasable, its manifest says
@@ -747,6 +748,7 @@ links, special files, empty directories, files outside the bundle directory).
 |----------|------------|------|------------|
 | lin64 | `linux-x86_64-qt5` | Linux, 64-bit | |
 | lin32 | `linux-x86-qt5` | Linux, 32-bit | |
+| lin64-qt6 | `linux-x86_64-qt6` | Linux, 64-bit, Qt 6 | |
 | win32 | `windows-x86-qt5.6` | Windows, Qt 5.6 (for Windows XP and Vista) | |
 | win32-5.15.2 | `windows-x86-qt5.15` | Windows, Qt 5.15 | `windows-x86-qt5.6` |
 | osx64-5.15.2 | `macos-x86_64-qt5.15` | macOS, Qt 5.15 | |
@@ -754,7 +756,10 @@ links, special files, empty directories, files outside the bundle directory).
 The variants are in `lib/common.py` (`PLATFORMS`); a Launcher build has its own ID compiled
 in and matches it as a whole string. The name is what users see when they choose between
 variants. `supersedes` moves Launchers on Windows 7 and newer to Qt 5.15, unless their users
-choose to stay (Design/Updater.md, System requirements).
+choose to stay (Design/Updater.md, System requirements). `linux-x86_64-qt6` supersedes nothing
+yet: a Qt 5 Launcher can't tell whether the system has a usable Qt 6 (Design/Updater.md, Qt 6
+variants), so nobody is moved to it; it is for new installations and is built by the setups
+that list lin64-qt6 in `PLATFORMS`.
 
 It also writes the download archives of the tags that moved (Latest; on a new tree all
 three, and Stable's archive), see Tag operations below.
@@ -1537,7 +1542,7 @@ with fixed tool versions, ...) come later.
 
 Since 2026-10-30 (before that, hopper's own daemon), Laminar's job `<stream>-<setup>` releases
 a stream with `config/<setup>.env`: `launcher-production` and `launcher-files2` for each new commit of
-the Launcher repo's `develop` (files2: its `LAUNCHER_BRANCH`, `develop` too since 2026-11-11), `translations-production` and `translations-files2` for each new commit
+the Launcher repo's `develop` (files2: its `LAUNCHER_BRANCH`, `qt6` since 2026-11-30, until that branch is merged), `translations-production` and `translations-files2` for each new commit
 of the Translations repo's `master`, `website-production` for each new commit of the Website
 repo's `master` (it replaced the build-only `website` job, whose runs stay in Laminar's
 history), `patrons-production` every day at noon, `packages-production` for each new commit of

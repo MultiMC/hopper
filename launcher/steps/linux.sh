@@ -1,6 +1,8 @@
 #!/bin/bash
-# In-container build for lin64 and lin32 (images linux-x64, linux-x32: Ubuntu 14.04,
-# g++-5, Qt 5.6.3 in /opt/qt56, cmake 3.10.0). Mirrors the TeamCity Linux builds.
+# In-container build for the Linux platforms:
+#   lin64, lin32  images linux-x64, linux-x32: Ubuntu 14.04, g++-5, Qt 5.6.3 in /opt/qt56,
+#                 cmake 3.10.0. Mirrors the TeamCity Linux builds.
+#   lin64-qt6     image linux-x64-qt6: Debian 13 with its own g++ and Qt 6
 #
 # Contract (same for every platform, see common.build_command in lib/common.py): source in /src (read-only),
 # output in /out: build tree /out/build, install tree /out/install/MultiMC, logs
@@ -21,13 +23,21 @@ mkdir -p /out/build && cd /out/build
 UPDATER_FLOOR=
 if [ -f /out/updater-keys-floor.json ]; then UPDATER_FLOOR='/out/updater-keys-floor.json'; fi
 
+# The compiler and Qt of the platform's image
+case "$PLATFORM" in
+    lin64|lin32)
+        TOOLCHAIN=(-DCMAKE_C_COMPILER=/usr/bin/gcc-5 -DCMAKE_CXX_COMPILER=/usr/bin/g++-5
+                   -DCMAKE_PREFIX_PATH=/opt/qt56/ -DQt5_DIR=/opt/qt56/) ;;
+    lin64-qt6)
+        TOOLCHAIN=(-DLauncher_QT_VERSION_MAJOR=6) ;;
+    *)
+        echo "linux.sh: no toolchain for platform $PLATFORM" >&2; exit 1 ;;
+esac
+
 cmake \
-    -DCMAKE_C_COMPILER=/usr/bin/gcc-5 \
-    -DCMAKE_CXX_COMPILER=/usr/bin/g++-5 \
+    "${TOOLCHAIN[@]}" \
     -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
     -DCMAKE_INSTALL_PREFIX:PATH=/out/install/MultiMC \
-    -DCMAKE_PREFIX_PATH=/opt/qt56/ \
-    -DQt5_DIR=/opt/qt56/ \
     -DLauncher_FILES_MIRRORS="${FILES_MIRRORS// /;}" \
     -DLauncher_META_MIRRORS="${META_MIRRORS// /;}" \
     -DLauncher_UPDATER_ROOT_KEYS="${UPDATER_ROOT_KEYS// /;}" \

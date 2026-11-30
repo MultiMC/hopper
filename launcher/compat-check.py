@@ -39,8 +39,8 @@ another setup's keys (files2's test keys in a production build) fails.
 build manifest (UpdaterFormats.md in the Design repo):
   all      os (linux, windows, macos), arch (x86, x86_64, arm64): the binaries' one machine
   linux    glibc, glibcxx: the highest GLIBC_/GLIBCXX_ symbol versions needed; qt: the
-           highest Qt_5.x symbol version needed (every object built against Qt 5.6 or newer
-           needs qt_version_tag@Qt_5.<minor> of the Qt it was compiled with)
+           highest Qt_5.x or Qt_6.x symbol version needed (every object built against Qt 5.6
+           or newer needs qt_version_tag@Qt_<major>.<minor> of the Qt it was compiled with)
   windows  os_version: the highest PE OS or subsystem version declared
   macos    os_version: the highest minimum macOS
 A requirement that can't be measured (no such symbol versions, several machines, Qt's
@@ -64,7 +64,7 @@ import time
 import tomllib
 import zipfile
 
-MAIN_BINARY = {"lin64": "bin/MultiMC", "lin32": "bin/MultiMC", "win32": "MultiMC.exe", "win32-5.15.2": "MultiMC.exe"}
+MAIN_BINARY = {"lin64": "bin/MultiMC", "lin32": "bin/MultiMC", "lin64-qt6": "bin/MultiMC", "win32": "MultiMC.exe", "win32-5.15.2": "MultiMC.exe"}
 URL_RE = re.compile(rb"https?://[\x21-\x7e]+?(?=[\x00\"'<>\s]|$)")
 
 # Files we build ourselves; everything else in a Windows bundle comes from the toolchain.
@@ -73,7 +73,7 @@ VERSION_PREFIXES = ("GLIBC_", "GLIBCXX_", "CXXABI_", "GCC_")
 MACHINE_NAMES = {62: "x86_64", 3: "i386", 0x14C: "i386"}
 # The `arch` of the updater's requirements, by ELF/PE machine and by Mach-O architecture
 ARCHS = {62: "x86_64", 3: "x86", 0x14C: "x86", "X86_64": "x86_64", "I386": "x86", "ARM64": "arm64"}
-QT_VERSION_RE = re.compile(r"\bQt_(5\.[0-9]+|5_PRIVATE_API)\b")
+QT_VERSION_RE = re.compile(r"\bQt_([56]\.[0-9]+|[56]_PRIVATE_API)\b")
 
 # URLs that come from settings, production's values: `describe` writes each of them as ${NAME}
 URL_SETTINGS = {
@@ -177,8 +177,8 @@ def elf_info(path):
 
 
 def linux_summary(tree):
-    """machines, system libraries, highest symbol version per prefix, highest Qt_5.x symbol
-    version (or None) and the binaries that use Qt's private API."""
+    """machines, system libraries, highest symbol version per prefix, highest Qt_5.x or Qt_6.x
+    symbol version (or None) and the binaries that use Qt's private API."""
     machines, needed, versions, qt, qt_private = set(), set(), {}, None, []
     own = set(os.path.basename(p) for p in tree)
     for rel, p in sorted(tree.items()):
@@ -190,9 +190,10 @@ def linux_summary(tree):
         for prefix, v in info["versions"].items():
             if prefix not in versions or vtuple(v) > vtuple(versions[prefix]):
                 versions[prefix] = v
-        if "5_PRIVATE_API" in info["qt"]:
+        private = {v for v in info["qt"] if v.endswith("_PRIVATE_API")}
+        if private:
             qt_private.append(rel)
-        for v in info["qt"] - {"5_PRIVATE_API"}:
+        for v in info["qt"] - private:
             if qt is None or vtuple(v) > vtuple(qt):
                 qt = v
     return machines, needed, versions, qt, qt_private
@@ -281,7 +282,7 @@ def check_build(platform, tree, expected, values):
     for rel in sorted(listed - set(tree)):
         problems.append("missing file: %s" % rel)
 
-    if platform in ("lin64", "lin32"):
+    if platform.startswith("lin"):
         check_linux(tree, expected["elf"], problems, facts, requires)
     elif platform.startswith("win32"):
         check_windows(tree, expected["pe"], problems, facts, requires)
@@ -318,7 +319,7 @@ def check_linux(tree, expected, problems, facts, requires):
     if qt_private:
         problems.append("uses Qt's private API, so it needs exactly the Qt it was built with: %s" % " ".join(qt_private))
     elif not qt:
-        problems.append("can't state the qt requirement: no Qt_5.x symbol versions needed")
+        problems.append("can't state the qt requirement: no Qt_5.x or Qt_6.x symbol versions needed")
     else:
         requires["qt"] = qt
     if machines != {expected["machine"]}:
@@ -454,7 +455,7 @@ def write_description(platform, tree, source):
            "list = " + toml_list(sorted(tree)),
            ""]
 
-    if platform in ("lin64", "lin32"):
+    if platform.startswith("lin"):
         machines, needed, versions, _, _ = linux_summary(tree)
         (machine,) = machines
         out += ["[elf]",

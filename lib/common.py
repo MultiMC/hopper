@@ -92,6 +92,7 @@ class Platform:
 PLATFORMS = {p.name: p for p in [
     Platform("lin64", "IMAGE_LIN64", "linux.sh", "MultiMC", "tar.gz", "linux-x86_64-qt5", "Linux, 64-bit"),
     Platform("lin32", "IMAGE_LIN32", "linux.sh", "MultiMC", "tar.gz", "linux-x86-qt5", "Linux, 32-bit"),
+    Platform("lin64-qt6", "IMAGE_LIN64_QT6", "linux.sh", "MultiMC", "tar.gz", "linux-x86_64-qt6", "Linux, 64-bit, Qt 6"),
     Platform("win32", "IMAGE_WIN32", "win32.sh", "MultiMC", "zip", "windows-x86-qt5.6",
              "Windows, Qt 5.6 (for Windows XP and Vista)"),
     Platform("win32-5.15.2", "IMAGE_WIN32_QT515", "win32.sh", "MultiMC", "zip", "windows-x86-qt5.15",

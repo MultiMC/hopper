@@ -24,7 +24,7 @@ every link, and none of the other build's files left over.
 
 Nothing to test (exit 0, with a log line) when Latest is Stable (a new tree). Stable must
 know --update (builds from 2026-11-12 on): otherwise the test fails, since the way up can't
-be tested. Linux platforms only (lin64, lin32), in their images; others later.
+be tested. Linux platforms only (lin64, lin32, lin64-qt6), in their images; others later.
 
 --if-configured
             for setups without a new updater tree (UPDATER_ROOT empty): say so and exit 0
@@ -58,7 +58,7 @@ log = common.logger("update-test")
 HERE = Path(__file__).resolve().parent
 # Exit statuses of the Launcher's --update (launcher/updater/v2/HeadlessUpdate.h)
 UPDATED, NOTHING_TO_DO = 0, 2
-LINUX = ("lin64", "lin32")
+LINUX = ("lin64", "lin32", "lin64-qt6")
 STEPS = [("latest", "stable", UPDATED, "stable"), ("stable", "stable", NOTHING_TO_DO, "stable"),
          ("stable", "latest", UPDATED, "latest"), ("latest", "latest", NOTHING_TO_DO, "latest")]
 
